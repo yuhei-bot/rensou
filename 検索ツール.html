@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inspiration Tool - 補助輪</title>
+    <style>
+        /* --- CSS: 静かな世界観と3つのエリアの設計 --- */
+        :root {
+            --bg-color: #f5f4f0; 
+            --text-color: #333;
+            --accent-color: #666;
+            --node-bg: rgba(255, 255, 255, 0.9);
+            --panel-bg: rgba(255, 255, 255, 0.7);
+            --border-color: rgba(0, 0, 0, 0.05);
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: var(--bg-color);
+            font-family: "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
+            overflow: hidden; 
+        }
+
+        #app {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            display: flex;
+        }
+
+        /* ① 左側：履歴エリア */
+        .history-panel {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 200px;
+            height: 100%;
+            padding: 40px 20px;
+            box-sizing: border-box;
+            border-right: 1px solid var(--border-color);
+            z-index: 90;
+            font-size: 0.85rem;
+            letter-spacing: 0.05em;
+        }
+
+        .history-title {
+            color: var(--accent-color);
+            margin-bottom: 20px;
+            font-size: 0.8rem;
+        }
+
+        /* 履歴項目のコンテナ */
+        .history-item {
+            position: relative;
+            color: var(--text-color);
+            margin-bottom: 12px;
+            cursor: pointer;
+            opacity: 0.7;
+            transition: opacity 0.3s;
+            padding-right: 24px; /* ×ボタンのスペース */
+            word-break: break-all;
+        }
+
+        .history-item:hover {
+            opacity: 1;
+        }
+
+        /* 履歴用の目立たない削除ボタン */
+        .history-delete {
+            position: absolute;
+            right: 4px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 14px;
+            height: 14px;
+            line-height: 14px;
+            text-align: center;
+            color: #ccc;
+            font-size: 0.75rem;
+            opacity: 0;
+            transition: color 0.2s, opacity 0.2s;
+        }
+
+        .history-item:hover .history-delete {
+            opacity: 1;
+        }
+
+        .history-delete:hover {
+            color: #999;
+        }
+
+        /* 中央のメイン宇宙 */
+        .main-space {
+            flex: 1;
+            height: 100%;
+            position: relative;
+        }
+
+        .search-container {
+            position: absolute;
+            top: 45%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 100;
+            text-align: center;
+        }
+
+        #inspiration-input {
+            width: 350px;
+            padding: 15px;
+            background: transparent;
+            border: none;
+            border-bottom: 1px solid #ccc;
+            font-size: 1.2rem;
+            text-align: center;
+            outline: none;
+            transition: border-color 0.4s;
+            color: var(--text-color);
+            letter-spacing: 0.05em;
+        }
+
+        #inspiration-input:focus {
+            border-bottom: 1px solid var(--text-color);
+        }
+
+        /* 浮かび上がる連想ノード */
+        .node {
+            position: absolute;
+            padding: 14px 44px 14px 28px; 
+            background: var(--node-bg);
+            border-radius: 50px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.03);
+            color: var(--accent-color);
+            font-size: 0.95rem;
+            cursor: pointer;
+            opacity: 0;
+            transform: scale(0.8) translateY(20px);
+            transition: all 1.8s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease, transform 0.4s ease;
+            white-space: nowrap;
+            user-select: none;
+            z-index: 10;
+        }
+
+        .node.show {
+            opacity: 1;
+            transform: scale(1) translateY(0);
+        }
+
+        .node:hover {
+            background: white;
+            color: var(--text-color);
+            box-shadow: 0 15px 40px rgba(0,0,0,0.08);
+        }
+
+        .node-delete {
+            position: absolute;
+            right: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 16px;
+            height: 16px;
+            line-height: 16px;
+            text-align: center;
+            color: #ccc;
+            font-size: 0.8rem;
+            opacity: 0;
+            transition: color 0.2s, opacity 0.2s;
+        }
+
+        .node:hover .node-delete {
+            opacity: 1;
+        }
+
+        .node-delete:hover {
+            color: #999;
+        }
+
+        /* ② 下側：保存エリア */
+        .storage-panel {
+            position: absolute;
+            bottom: 0;
+            left: 200px;
+            right: 0;
+            height: 120px;
+            padding: 20px 40px;
+            box-sizing: border-box;
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            z-index: 90;
+            overflow-x: auto;
+        }
+
+        .storage-placeholder {
+            color: #ccc;
+            font-size: 0.85rem;
+            letter-spacing: 0.05em;
+        }
+
+        .stored-node {
+            padding: 8px 18px;
+            background: white;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            color: var(--text-color);
+            border: 1px solid var(--border-color);
+            animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+            white-space: nowrap;
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.6); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        /* ③ 右側：思考前ナビゲーターパネル */
+        .proposal-panel {
+            position: absolute;
+            right: -480px; 
+            top: 0;
+            width: 480px;
+            height: 100%;
+            background: var(--panel-bg);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border-left: 1px solid var(--border-color);
+            box-sizing: border-box;
+            padding: 60px 40px;
+            z-index: 120;
+            transition: right 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+            overflow-y: auto;
+        }
+
+        .proposal-panel.open {
+            right: 0;
+        }
+
+        .proposal-section {
+            margin-bottom: 35px;
+        }
+
+        .proposal-section h3 {
+            font-size: 0.85rem;
+            color: var(--accent-color);
+            letter-spacing: 0.1em;
+            border-bottom: 1px solid #ddd;
+            padding-bottom: 8px;
+            margin-bottom: 15px;
+            font-weight: normal;
+        }
+
+        /* ★新設：摩擦を生むAIの割り込みエリア */
+        .friction-box {
+            background: #fff;
+            border: 1px solid rgba(0,0,0,0.08);
+            padding: 20px;
+            border-radius: 6px;
+            margin-bottom: 25px;
+        }
+
+        .friction-meta {
+            font-size: 0.75rem;
+            color: var(--accent-color);
+            letter-spacing: 0.05em;
+            margin-bottom: 8px;
+            display: block;
+        }
+
+        .friction-text {
+            font-size: 0.9rem;
+            line-height: 1.6;
+            color: var(--text-color);
+            margin: 0 0 16px 0;
+        }
+
+        .friction-buttons {
+            display: flex;
+            gap: 10px;
+        }
+
+        .friction-btn {
+            flex: 1;
+            padding: 10px;
+            font-size: 0.8rem;
+            border: 1px solid #ccc;
+            background: transparent;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .friction-btn.accept {
+            background: #333;
+            color: #fff;
+            border-color: #333;
+        }
+
+        .friction-btn:hover {
+            opacity: 0.8;
+        }
+
+        .requirement-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .requirement-list li {
+            font-size: 0.9rem;
+            margin-bottom: 10px;
+            color: var(--text-color);
+            display: flex;
+            align-items: center;
+        }
+
+        .requirement-list li::before {
+            content: "✓";
+            margin-right: 10px;
+            color: var(--accent-color);
+        }
+
+        .navigator-container {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            transition: opacity 0.4s;
+        }
+
+        .navigator-card {
+            background: white;
+            padding: 16px;
+            border-radius: 6px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.02);
+            text-decoration: none;
+            color: inherit;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.3s;
+            border: 1px solid transparent;
+        }
+
+        .navigator-card:hover {
+            border: 1px solid #ccc;
+            transform: translateX(4px);
+        }
+
+        .nav-label {
+            font-size: 0.75rem;
+            color: var(--accent-color);
+            margin-bottom: 4px;
+            display: block;
+        }
+
+        .nav-target {
+            font-size: 0.95rem;
+            color: var(--text-color);
+            font-weight: 500;
+        }
+
+        .nav-arrow {
+            font-size: 0.85rem;
+            color: #ccc;
+        }
+
+        #skip-button {
+            position: absolute;
+            bottom: 160px; 
+            right: 40px;
+            padding: 14px 28px;
+            background-color: #333;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            letter-spacing: 0.1em;
+            transition: opacity 1s, transform 0.3s;
+            z-index: 110;
+        }
+
+        #skip-button:hover {
+            transform: translateY(-2px);
+        }
+
+        #close-proposal {
+            background: transparent;
+            border: none;
+            color: var(--accent-color);
+            cursor: pointer;
+            font-size: 0.85rem;
+            padding: 0;
+            margin-bottom: 30px;
+            display: block;
+        }
+
+        .hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+        
+        .blur-effect {
+            filter: blur(4px);
+            opacity: 0.3;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+
+<div id="app">
+    <div class="history-panel">
+        <div class="history-title">思考の足跡</div>
+        <div id="history-list"></div>
+    </div>
+
+    <div class="main-space" id="main-space">
+        <div class="search-container">
+            <input type="text" id="inspiration-input" placeholder="もしも、〜だったら？" autocomplete="off">
+        </div>
+        <div id="node-container"></div>
+    </div>
+
+    <div class="storage-panel" id="storage-panel">
+        <span class="storage-placeholder" id="storage-placeholder">心に留まった言葉をクリックして固定する</span>
+    </div>
+
+    <div class="proposal-panel" id="proposal-panel">
+        <button id="close-proposal">← 思考に戻る</button>
+        
+        <div class="proposal-section">
+            <h3>AIの仮説（思考の剪定）</h3>
+            <div class="friction-box">
+                <span class="friction-meta">Hypothesis</span>
+                <p class="friction-text" id="friction-text">選ばれた言葉を分析中...</p>
+                <div class="friction-buttons">
+                    <button class="friction-btn accept" id="btn-accept">その視点を深掘る</button>
+                    <button class="friction-btn" id="btn-ignore">無視して進む</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="proposal-section">
+            <h3>確定した要件の軸</h3>
+            <ul class="requirement-list" id="requirement-list"></ul>
+        </div>
+
+        <div class="proposal-section">
+            <h3>次の思考先（3つの旅路）</h3>
+            <div class="navigator-container blur-effect" id="navigator-container">
+                </div>
+        </div>
+    </div>
+
+    <button id="skip-button" class="hidden">思考先をひらく →</button>
+</div>
+
+<script>
+    const input = document.getElementById('inspiration-input');
+    const container = document.getElementById('node-container');
+    const skipButton = document.getElementById('skip-button');
+    const historyList = document.getElementById('history-list');
+    const storagePanel = document.getElementById('storage-panel');
+    const proposalPanel = document.getElementById('proposal-panel');
+    const closeProposal = document.getElementById('close-proposal');
+    const requirementList = document.getElementById('requirement-list');
+    const navigatorContainer = document.getElementById('navigator-container');
+    
+    const frictionText = document.getElementById('friction-text');
+    const btnAccept = document.getElementById('btn-accept');
+    const btnIgnore = document.getElementById('btn-ignore');
+
+    let searchHistory = [];
+    let savedNodes = [];
+    let currentFrictionWord = ""; 
+
+    // 連想ノードのデモデータ
+    const associations = {
+        "もしもコンビニがサブスクだったら？": ["日常の習慣化", "ロイヤルティの構築", "ミニマリズム", "固定費ビジネス", "無人店舗の気配", "購買心理の変容"],
+        "経営": ["体温のある数字", "営みのデザイン", "静かな情熱", "継続の美学", "循環する責任", "余白の設計"],
+        "深海": ["水圧と静寂", "発光生物の灯", "重たい青", "没入する意識", "届かない光", "記憶の底"],
+        "もしも美容室が本棚だらけだったら？": ["鏡のない空間", "髪を切る以外の滞在目的", "会話のいらない関係", "カルチャーの共有", "五感のリラックス", "静かな自己投資"],
+        "ギャンブルの数学": ["確率の揺らぎ", "感情の排除", "システムベットの罠", "資金管理の美学", "期待値の追跡", "破滅の境界線"],
+        "一見さんお断りのWEBサイト": ["情報の非対称性", "秘密結社的な愛着", "口コミの増幅", "UIの不親切さ", "選ばれたユーザー", "ロイヤルティの頂点"],
+        "ミニマリズムの極致": ["手放す快感", "選択疲れからの解放", "空白の価値", "ノイズレスな生活", "本質だけの残存", "機能的な孤独"]
+    };
+
+    // 割り込み用の「摩擦（AIの仮説）」のデモデータ
+    const frictionHypotheses = {
+        "もしもコンビニがサブスクだったら？": "少し綺麗にまとまりすぎていませんか？選ばれた言葉はどれも安定した『継続』の方向です。逆に、**『一回しか使われない前提』**や**『人はなぜ戻るのかという執着』**の視点で壊してみるのはどうでしょう？",
+        "経営": "『営みのデザイン』や『美学』という綺麗な言葉が残りましたね。でも、本当に向き合うべきはそこですか？あえて**『泥臭い執着』**や**『冷徹な撤退の基準』**という逆の目線で見てみませんか？",
+        "もしも美容室が本棚だらけだったら？": "『静けさ』や『リラックス』という居心地の良さに逃げていませんか？美容室の本質は『変身』です。**『他人の本棚を覗き見る背徳感』**や**『自己顕示欲の爆発』**という、少しドロっとした人間の心理を混ぜたらどうなりますか？",
+        "ギャンブルの数学": "『確率』や『管理』という理性の言葉で固めましたね。しかし、人が賭ける理由は理性ではありません。あえて**『不条理なオカルト』**や**『負ける瞬間の快感』**という狂気の視点を入れてみませんか？",
+        "一見さんお断りのWEBサイト": "『秘密結社的な愛着』は魅力的ですが、閉鎖空間はただ衰退するリスクもあります。あえて**『裏切られたファンの憎悪』**や**『偶然迷い込んだ部外者の視点』**という摩擦を想定してみませんか？",
+        "ミニマリズムの極致": "『手放す快感』の先にあるのは、ただの無菌室です。人はノイズがあるからこそ思考します。極限の空白の中に、あえて**『捨てられない1つの呪い（愛着）』**を配置するとしたら、それは何になりますか？",
+        "デフォルト": "並んだ言葉は調和していますが、少し退屈かもしれません。あえてこの文脈に**『全く関係のない日常のノイズ』**を1つ混ぜて、思考をわざと脱線させてみませんか？"
+    };
+
+    // 「その視点を深掘る」を押した時に強制割り込みさせるキーワードの定義
+    const breakInWords = {
+        "もしもコンビニがサブスクだったら？": "人はなぜ戻るのか",
+        "経営": "冷徹な撤退の基準",
+        "もしも美容室が本棚だらけだったら？": "他人の本棚を覗く背徳感",
+        "ギャンブルの数学": "負ける瞬間の快感",
+        "一見さんお断りのWEBサイト": "部外者の視点",
+        "ミニマリズムの極致": "捨てられない1つの呪い",
+        "デフォルト": "思考のノイズ"
+    };
+
+    input.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') {
+            const val = input.value.trim();
+            if (val) {
+                addHistory(val);
+                createNodes(val);
+                input.blur();
+            }
+        }
+    });
+
+    function addHistory(keyword) {
+        if (!searchHistory.includes(keyword)) {
+            searchHistory.unshift(keyword);
+            renderHistory();
+        }
+    }
+
+    function renderHistory() {
+        historyList.innerHTML = '';
+        searchHistory.forEach(item => {
+            const div = document.createElement('div');
+            div.className = 'history-item';
+            
+            // テキスト部分
+            const textSpan = document.createElement('span');
+            textSpan.innerText = item;
+            div.appendChild(textSpan);
+
+            // 履歴の削除ボタン（×）
+            const deleteBtn = document.createElement('span');
+            deleteBtn.className = 'history-delete';
+            deleteBtn.innerText = '×';
+            
+            deleteBtn.addEventListener('click', (e) => {
+                e.stopPropagation(); // 検索発火を防ぐ
+                searchHistory = searchHistory.filter(h => h !== item);
+                renderHistory();
+            });
+            div.appendChild(deleteBtn);
+
+            // テキストクリックで検索
+            textSpan.addEventListener('click', () => {
+                input.value = item;
+                createNodes(item);
+            });
+            
+            historyList.appendChild(div);
+        });
+    }
+
+    function createNodes(keyword) {
+        container.innerHTML = '';
+        savedNodes = []; 
+        resetStoragePanel();
+        
+        const words = associations[keyword] || [
+            `${keyword}の断片`, "思考の入り口", "言葉にできない予感", "まだ見ぬ形", "揺らぎの中にあるもの"
+        ];
+
+        words.forEach((word, index) => {
+            const node = document.createElement('div');
+            node.className = 'node';
+            
+            const textSpan = document.createElement('span');
+            textSpan.innerText = word;
+            node.appendChild(textSpan);
+
+            const deleteBtn = document.createElement('span');
+            deleteBtn.className = 'node-delete';
+            deleteBtn.innerText = '×';
+            
+            deleteBtn.addEventListener('click', (e) => {
+                e.stopPropagation(); 
+                node.style.opacity = '0';
+                node.style.transform = 'scale(0.8) translateY(-10px)';
+                setTimeout(() => { node.remove(); }, 400);
+            });
+            node.appendChild(deleteBtn);
+
+            const x = Math.random() * 50 + 25;
+            const y = Math.random() * 50 + 20;
+            node.style.left = `${x}%`;
+            node.style.top = `${y}%`;
+
+            node.addEventListener('click', () => {
+                saveNode(word);
+                node.style.pointerEvents = 'none';
+                node.style.opacity = '0.3';
+                deleteBtn.remove();
+            });
+
+            container.appendChild(node);
+            setTimeout(() => { node.classList.add('show'); }, index * 150);
+        });
+
+        setTimeout(() => { skipButton.classList.remove('hidden'); }, 1000);
+    }
+
+    function resetStoragePanel() {
+        storagePanel.innerHTML = '<span class="storage-placeholder" id="storage-placeholder">心に留まった言葉をクリックして固定する</span>';
+    }
+
+    function saveNode(word) {
+        if (!savedNodes.includes(word)) {
+            savedNodes.push(word);
+            const placeholder = document.getElementById('storage-placeholder');
+            if (placeholder) {
+                placeholder.remove();
+            }
+
+            const storedNode = document.createElement('div');
+            storedNode.className = 'stored-node';
+            storedNode.innerText = word;
+            storagePanel.appendChild(storedNode);
+        }
+    }
+
+    // パネルを開く
+    skipButton.addEventListener('click', () => {
+        proposalPanel.classList.add('open');
+        renderRequirements();
+
+        const currentSearch = searchHistory[0];
+        frictionText.innerHTML = frictionHypotheses[currentSearch] || frictionHypotheses["デフォルト"];
+        
+        // 旅先エリアをロックしてボカす
+        navigatorContainer.classList.add('blur-effect');
+        
+        // 初期状態の飛び先（最後に保存した言葉、なければ検索語）
+        currentFrictionWord = savedNodes[savedNodes.length - 1] || currentSearch || "思考";
+        renderNavigator(currentFrictionWord);
+    });
+
+    closeProposal.addEventListener('click', () => {
+        proposalPanel.classList.remove('open');
+    });
+
+    function renderRequirements() {
+        requirementList.innerHTML = '';
+        if (savedNodes.length === 0) {
+            requirementList.innerHTML = '<li>まだ直感の言葉が選ばれていません</li>';
+        } else {
+            savedNodes.forEach(node => {
+                const li = document.createElement('li');
+                li.innerText = node;
+                requirementList.appendChild(li);
+            });
+        }
+    }
+
+    // 摩擦ボタン①：その視点を深掘る（AIのズラした問いにノる）
+    btnAccept.addEventListener('click', () => {
+        navigatorContainer.classList.remove('blur-effect');
+        const currentSearch = searchHistory[0];
+        
+        // 定義データから対応する「割り込みワード」を取得、なければデフォルト
+        const targetWord = breakInWords[currentSearch] || breakInWords["デフォルト"];
+        currentFrictionWord = targetWord;
+        
+        renderNavigator(currentFrictionWord);
+        
+        // リストをリセットして、既存のノードを再描画した上で「割り込み」を目立たせる
+        renderRequirements();
+        const li = document.createElement('li');
+        li.style.color = "#bdc3c7";
+        li.style.borderLeft = "2px solid #e74c3c";
+        li.style.paddingLeft = "8px";
+        li.style.fontWeight = "bold";
+        li.innerText = `★ 割り込み視点：${targetWord}`;
+        requirementList.appendChild(li);
+    });
+
+    // 摩擦ボタン②：無視して進む（自分の直感を突き通す）
+    btnIgnore.addEventListener('click', () => {
+        navigatorContainer.classList.remove('blur-effect');
+        currentFrictionWord = savedNodes[savedNodes.length - 1] || searchHistory[0] || "思考";
+        renderNavigator(currentFrictionWord);
+        renderRequirements(); // 表示を通常に戻す
+    });
+
+    function renderNavigator(focusWord) {
+        navigatorContainer.innerHTML = '';
+        
+        const destinations = [
+            {
+                label: "深掘る（歴史・背景・概要を知る）",
+                target: `Wikipedia で「${focusWord}」をひらく`,
+                url: `https://ja.wikipedia.org/wiki/${encodeURIComponent(focusWord)}`
+            },
+            {
+                label: "言葉を調べる（定義と語源を確かめる）",
+                target: `Weblio で「${focusWord}」の意味をひらく`,
+                url: `https://www.weblio.jp/content/${encodeURIComponent(focusWord)}`
+            },
+            {
+                label: "概念を見る（社会的な意味を俯瞰する）",
+                target: `コトバンク で「${focusWord}」の解説をひらく`,
+                url: `https://kotobank.jp/word/${encodeURIComponent(focusWord)}`
+            }
+        ];
+
+        destinations.forEach(dest => {
+            const card = document.createElement('a');
+            card.className = 'navigator-card';
+            card.href = dest.url;
+            card.target = '_blank';
+            
+            card.innerHTML = `
+                <div>
+                    <span class="nav-label">${dest.label}</span>
+                    <span class="nav-target">${dest.target}</span>
+                </div>
+                <div class="nav-arrow">→</div>
+            `;
+            navigatorContainer.appendChild(card);
+        });
+    }
+</script>
+
+</body>
+</html>
